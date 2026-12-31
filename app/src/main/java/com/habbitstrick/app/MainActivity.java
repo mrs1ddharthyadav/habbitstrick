@@ -63,6 +63,11 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(Color.BLACK);
         getWindow().setNavigationBarColor(Color.BLACK);
+        try {
+            Reminders.schedule(getApplicationContext());
+            ReminderService.start(getApplicationContext());
+        } catch (Exception ignored) {
+        }
 
         createDoc = registerForActivityResult(
                 new ActivityResultContracts.CreateDocument("application/json"), uri -> {
@@ -553,6 +558,69 @@ public class MainActivity extends AppCompatActivity {
             boolean ok = Reminders.show(getApplicationContext(), "test", "this is how your reminders will look", false);
             if (ok) return "ok";
             return Reminders.notifStatus(getApplicationContext()) == 1 ? "perm" : "off";
+        }
+
+        @JavascriptInterface
+        public String remDiag() {
+            try {
+                Context c = getApplicationContext();
+                android.content.SharedPreferences p = Reminders.prefs(c);
+                JSONObject o = new JSONObject();
+                o.put("next", Reminders.nextText(c));
+                o.put("last", p.getLong("lastShown", 0));
+                o.put("keep", ReminderService.enabled(c));
+                o.put("testAt", p.getLong("testAt", 0));
+                o.put("brand", Build.MANUFACTURER == null ? "" : Build.MANUFACTURER.toLowerCase(java.util.Locale.US));
+                return o.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public void remKeep(boolean on) {
+            Context c = getApplicationContext();
+            Reminders.prefs(c).edit().putBoolean("keep", on).apply();
+            if (on) ReminderService.start(c);
+            else ReminderService.stop(c);
+        }
+
+        @JavascriptInterface
+        public void remTestSoon() {
+            Reminders.testSoon(getApplicationContext());
+        }
+
+        @JavascriptInterface
+        public void autostartSettings() {
+            runOnUiThread(() -> {
+                String[][] comps = {
+                        {"com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"},
+                        {"com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity"},
+                        {"com.oplus.safecenter", "com.oplus.safecenter.permission.startup.StartupAppListActivity"},
+                        {"com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"},
+                        {"com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"},
+                        {"com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"},
+                        {"com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager"},
+                        {"com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"},
+                        {"com.samsung.android.lool", "com.samsung.android.sm.battery.ui.BatteryActivity"},
+                        {"com.asus.mobilemanager", "com.asus.mobilemanager.autostart.AutoStartActivity"}
+                };
+                for (String[] cp : comps) {
+                    try {
+                        Intent i = new Intent();
+                        i.setComponent(new android.content.ComponentName(cp[0], cp[1]));
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                        return;
+                    } catch (Exception ignored) {
+                    }
+                }
+                try {
+                    startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Exception ignored) {
+                }
+            });
         }
 
         @JavascriptInterface

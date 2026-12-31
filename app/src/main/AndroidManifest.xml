@@ -64,6 +64,15 @@
         </service>
 
         <service
+            android:name=".ReminderService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="keeps user-scheduled habit reminders running on phones that stop background apps" />
+        </service>
+
+        <service
             android:name=".QuietService"
             android:exported="false"
             android:foregroundServiceType="specialUse">

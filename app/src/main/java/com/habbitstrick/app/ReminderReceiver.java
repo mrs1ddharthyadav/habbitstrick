@@ -18,11 +18,13 @@ public class ReminderReceiver extends BroadcastReceiver {
         } else if (Reminders.ACTION_DONE.equals(action)) {
             Reminders.markDone(context, id, intent.getIntExtra("nid", 0));
         } else if (Reminders.ACTION_REMIND.equals(action)) {
-            Reminders.maybeNotify(context, id, true);
             String time = intent.getStringExtra("time");
+            if (time != null) Reminders.fire(context, id, time);
+            else Reminders.maybeNotify(context, id, true);
             if (id != null && time != null && Reminders.stillScheduled(context, id, time)) {
                 Reminders.scheduleOne(context, null, id, time);
             }
+            ReminderService.start(context);
         }
     }
 }

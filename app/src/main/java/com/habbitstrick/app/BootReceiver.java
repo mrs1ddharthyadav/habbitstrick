@@ -11,6 +11,7 @@ public class BootReceiver extends BroadcastReceiver {
         try {
             Reminders.schedule(context);
             HabitWidget.refresh(context);
+            ReminderService.start(context);
         } catch (Exception ignored) {
         }
         try {

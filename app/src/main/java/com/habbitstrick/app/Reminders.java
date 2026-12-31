@@ -64,6 +64,71 @@ public class Reminders {
                 .apply();
         schedule(c);
         HabitWidget.refresh(c);
+        ReminderService.start(c);
+    }
+
+    /** Shows a reminder for one time slot once per day, whichever of the alarm or the backup check gets there first. */
+    static synchronized void fire(Context c, String id, String time) {
+        SharedPreferences p = prefs(c);
+        String today = ymd(Calendar.getInstance());
+        String key = today + "|" + id + "|" + time;
+        String fired = p.getString("fired", "");
+        if (!fired.startsWith(today + "\n")) fired = today + "\n";
+        if (fired.contains("\n" + key + "\n")) return;
+        p.edit().putString("fired", fired + key + "\n").apply();
+        maybeNotify(c, id, true);
+    }
+
+    /** "Drink water at 14:30" for the next reminder still to come today, or an empty string. */
+    static String nextText(Context c) {
+        try {
+            JSONArray arr = new JSONArray(prefs(c).getString("rem", "[]"));
+            Calendar now = Calendar.getInstance();
+            int nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+            int best = 99999;
+            String name = "";
+            String when = "";
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject t = arr.getJSONObject(i);
+                JSONArray times = t.optJSONArray("times");
+                if (times == null) continue;
+                for (int j = 0; j < times.length(); j++) {
+                    String time = times.optString(j);
+                    String[] hm = time.split(":");
+                    if (hm.length != 2) continue;
+                    int m = Integer.parseInt(hm[0]) * 60 + Integer.parseInt(hm[1]);
+                    if (m > nowMin && m < best) {
+                        best = m;
+                        name = t.optString("name", "a task");
+                        when = time;
+                    }
+                }
+            }
+            return name.isEmpty() ? "" : name + " at " + when;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** Fires a real reminder alarm in about one minute, to check that reminders work with the app closed. */
+    static void testSoon(Context c) {
+        AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+        Intent in = new Intent(c, ReminderReceiver.class);
+        in.setAction(ACTION_ONCE);
+        in.putExtra("id", "test");
+        PendingIntent pi = PendingIntent.getBroadcast(c, "testsoon".hashCode(), in,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        long at = System.currentTimeMillis() + 60000L;
+        Intent openIn = new Intent(c, MainActivity.class);
+        PendingIntent show = PendingIntent.getActivity(c, 1, openIn,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        try {
+            am.setAlarmClock(new AlarmManager.AlarmClockInfo(at, show), pi);
+        } catch (Exception e) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
+        }
+        prefs(c).edit().putLong("testAt", at).apply();
     }
 
     static Intent baseIntent(Context c) {
@@ -190,7 +255,10 @@ public class Reminders {
                     break;
                 }
             }
-            if (t == null) return;
+            if (t == null) {
+                if ("test".equals(id)) show(c, "test", "this is a reminder that arrived with the app closed", false);
+                return;
+            }
 
             Calendar now = Calendar.getInstance();
             String today = ymd(now);
@@ -236,6 +304,7 @@ public class Reminders {
             nm.deleteNotificationChannel("reminders");
         } catch (Exception ignored) {
         }
+        if (nm.getNotificationChannel(CHANNEL) != null) return;
         NotificationChannel ch = new NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_HIGH);
         ch.setDescription("Task reminders from Habbit Strick");
         ch.enableVibration(true);
@@ -251,6 +320,12 @@ public class Reminders {
             return 1;
         }
         if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) return 2;
+        try {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            NotificationChannel ch = nm != null ? nm.getNotificationChannel(CHANNEL) : null;
+            if (ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE) return 2;
+        } catch (Exception ignored) {
+        }
         return 0;
     }
 
@@ -301,6 +376,7 @@ public class Reminders {
         nb.addAction(0, "Snooze 10 min", pSnooze);
         Notification n = nb.build();
         NotificationManagerCompat.from(c).notify(nid, n);
+        prefs(c).edit().putLong("lastShown", System.currentTimeMillis()).apply();
         return true;
     }
 

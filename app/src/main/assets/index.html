@@ -1813,10 +1813,17 @@ function toolPanels(){
     h+='<div class="sec" style="margin-top:22px"><h2>Reminder tools</h2></div><div class="panel"><p class="hint" style="margin:0 0 12px">Reminders have a Done button, so you can tick a task straight from the notification.</p><button class="btn sm" data-a="remtest">Send test reminder</button>';
     h+='<div class="fl">Notifications: '+(nf===0?'on':(nf===1?'permission needed':'blocked in settings'))+'</div>';
     if(nf===1||nf===2)h+='<p class="hint" style="margin:0 0 8px">Reminders cannot show until notifications are allowed.</p><button class="btn ghost sm" data-a="qnt">Allow notifications</button>';
+    var rd={};try{rd=JSON.parse(nat('remDiag')||'{}')||{};}catch(e){}
+    h+='<div class="fl">Next reminder: '+esc(rd.next||'none left today')+'</div>';
+    h+='<p class="hint" style="margin:0 0 8px">Last reminder shown: <b>'+(rd.last?new Date(rd.last).toLocaleString():'none yet')+'</b></p>';
+    h+='<button class="btn ghost sm" data-a="remsoon">Test with the app closed (1 minute)</button>';
+    if(rd.testAt&&rd.testAt>Date.now()-120000)h+='<p class="hint" style="margin:6px 0 8px">Test set for '+new Date(rd.testAt).toLocaleTimeString()+'. Close the app and lock your phone now. If nothing arrives, follow the steps below.</p>';
+    h+='<div class="fl">Keep reminders on time: '+(rd.keep===false?'off':'on')+'</div><p class="hint" style="margin:0 0 8px">Shows a small silent notification so your phone does not close Habbit Strick in the background. Turn it off only if reminders already arrive on time without it.</p><button class="btn ghost sm" data-a="remkeep">'+(rd.keep===false?'Turn on':'Turn off')+'</button>';
     h+='<div class="fl">Exact alarms: '+(ex===false?'off':'on')+'</div>';
     if(ex===false)h+='<p class="hint" style="margin:0 0 8px">Without this permission Android may delay reminders by several minutes.</p><button class="btn ghost sm" data-a="exactset">Allow exact alarms</button>';
     h+='<div class="fl">Battery restrictions: '+(bt===false?'may delay reminders':'unrestricted')+'</div><p class="hint" style="margin:0 0 8px">On some phones (Xiaomi, Oppo, Vivo, Samsung) the system stops apps in the background. Open settings, choose Habbit Strick, and set battery to Unrestricted. If the test reminder arrives, you are fine.</p>';
     if(bt===false)h+='<button class="btn ghost sm" data-a="batset">Open battery settings</button>';
+    h+='<div class="fl">Auto-start</div><p class="hint" style="margin:0 0 8px">Oppo, Realme, OnePlus, Vivo and Xiaomi phones also need Auto-start (or Auto launch) turned on for Habbit Strick. Without it, the phone deletes reminders when you swipe the app away.</p><button class="btn ghost sm" data-a="autostart">Open auto-start settings</button>';
     h+='</div>';
     qrefresh();h+=quietPanel();
     var at=0;try{at=+localStorage.getItem('habbitstrick.autoAt')||0;}catch(e){}
@@ -2248,6 +2255,9 @@ document.addEventListener('click',function(e){
   else if(a==='fsave'){formSave();return;}
   else if(a==='fday'){var di=+v,ix=F.days.indexOf(di);if(ix>=0)F.days.splice(ix,1);else F.days.push(di);}
   else if(a==='remadd'){var rt=document.getElementById('rt');if(rt&&rt.value&&F.rem.indexOf(rt.value)<0){F.rem.push(rt.value);F.rem.sort();}}
+  else if(a==='remsoon'){nat('askNotify');nat('remTestSoon');toast('Test reminder in 1 minute. Close the app and lock your phone.');}
+  else if(a==='remkeep'){var rd0={};try{rd0=JSON.parse(nat('remDiag')||'{}')||{};}catch(e){}nat('remKeep',[rd0.keep===false]);}
+  else if(a==='autostart'){nat('autostartSettings');return;}
   else if(a==='codepick'){if(F){F.code=v;F.priv=true;}}
   else if(a==='remrm'){F.rem.splice(+v,1);}
   else if(a==='follow'){var ft=byId(id);if(ft)setQuit(id,isDone(cur,ft)?'none':'follow');return;}
