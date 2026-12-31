@@ -578,6 +578,29 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public int alertOk() {
+            return Reminders.alertStatus(getApplicationContext());
+        }
+
+        @JavascriptInterface
+        public void alertSettings() {
+            runOnUiThread(() -> {
+                try {
+                    Reminders.createChannel(getApplicationContext());
+                    startActivity(new Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName())
+                            .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, Reminders.CHANNEL));
+                } catch (Exception e) {
+                    try {
+                        startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                    } catch (Exception ignored) {
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void remKeep(boolean on) {
             Context c = getApplicationContext();
             Reminders.prefs(c).edit().putBoolean("keep", on).apply();

@@ -31,7 +31,8 @@ public class Reminders {
     static final String ACTION_ONCE = "com.habbitstrick.app.REMIND_ONCE";
     static final String ACTION_SNOOZE = "com.habbitstrick.app.SNOOZE";
     static final String ACTION_DONE = "com.habbitstrick.app.DONE";
-    static final String CHANNEL = "reminders2";
+    static final String CHANNEL = "reminders3";
+    static final int ACCENT = 0xFFFF4F6D;
 
     static SharedPreferences prefs(Context c) {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
@@ -292,7 +293,7 @@ public class Reminders {
                     if (!ok) return;
                 }
             }
-            show(c, id, t.optString("name", "your task"), t.optBoolean("q", false), t.optBoolean("sec", false));
+            show(c, id, t.optString("name", "your task"), t.optBoolean("q", false), t.optBoolean("sec", false), t.optInt("st", 0));
         } catch (Exception ignored) {
         }
     }
@@ -300,16 +301,83 @@ public class Reminders {
     static void createChannel(Context c) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
-        try {
-            nm.deleteNotificationChannel("reminders");
-        } catch (Exception ignored) {
+        for (String old : new String[]{"reminders", "reminders2"}) {
+            try {
+                nm.deleteNotificationChannel(old);
+            } catch (Exception ignored) {
+            }
         }
         if (nm.getNotificationChannel(CHANNEL) != null) return;
-        NotificationChannel ch = new NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_HIGH);
-        ch.setDescription("Task reminders from Habbit Strick");
+        NotificationChannel ch = new NotificationChannel(CHANNEL, "Habit reminders", NotificationManager.IMPORTANCE_HIGH);
+        ch.setDescription("Pops up at the top of the screen with sound and vibration when a habit is due");
         ch.enableVibration(true);
+        ch.setVibrationPattern(VIBE);
+        ch.enableLights(true);
+        ch.setLightColor(ACCENT);
+        ch.setShowBadge(true);
         ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        android.media.AudioAttributes aa = new android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_EVENT)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+        ch.setSound(android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION), aa);
         nm.createNotificationChannel(ch);
+    }
+
+    static final long[] VIBE = {0, 350, 180, 350, 180, 600};
+
+    /** 0 = pops up with sound, 1 = shows but silent or without the pop-up, -1 = unknown. */
+    static int alertStatus(Context c) {
+        try {
+            createChannel(c);
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            NotificationChannel ch = nm.getNotificationChannel(CHANNEL);
+            if (ch == null) return -1;
+            return ch.getImportance() >= NotificationManager.IMPORTANCE_HIGH && (ch.getSound() != null || ch.shouldVibrate()) ? 0 : 1;
+        } catch (Exception e) {
+            return -1;
+        }
+    }
+
+    /** If the phone silenced the reminder channel, still buzz and chime so the reminder is noticed. */
+    static void fallbackAlert(Context c) {
+        try {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            NotificationChannel ch = nm.getNotificationChannel(CHANNEL);
+            boolean silent = ch == null || ch.getImportance() < NotificationManager.IMPORTANCE_DEFAULT || ch.getSound() == null;
+            boolean noVibe = ch == null || !ch.shouldVibrate();
+            if (nm.getCurrentInterruptionFilter() > NotificationManager.INTERRUPTION_FILTER_ALL) return; // Do Not Disturb
+            android.media.AudioManager am = (android.media.AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+            int mode = am != null ? am.getRingerMode() : android.media.AudioManager.RINGER_MODE_NORMAL;
+            if (noVibe && mode != android.media.AudioManager.RINGER_MODE_SILENT) {
+                android.os.Vibrator v = (android.os.Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
+                if (v != null && v.hasVibrator()) v.vibrate(android.os.VibrationEffect.createWaveform(VIBE, -1));
+            }
+            if (silent && mode == android.media.AudioManager.RINGER_MODE_NORMAL) {
+                android.media.Ringtone r = android.media.RingtoneManager.getRingtone(c,
+                        android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION));
+                if (r != null) {
+                    r.setAudioAttributes(new android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_EVENT).build());
+                    r.play();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    static android.graphics.Bitmap largeIcon(Context c) {
+        try {
+            android.graphics.drawable.Drawable d = c.getPackageManager().getApplicationIcon(c.getPackageName());
+            int sz = (int) (64 * c.getResources().getDisplayMetrics().density);
+            android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(sz, sz, android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas cv = new android.graphics.Canvas(b);
+            d.setBounds(0, 0, sz, sz);
+            d.draw(cv);
+            return b;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** 0 = notifications can be shown, 1 = permission not granted, 2 = switched off in system settings. */
@@ -334,6 +402,10 @@ public class Reminders {
     }
 
     static boolean show(Context c, String id, String name, boolean quit, boolean sec) {
+        return show(c, id, name, quit, sec, 0);
+    }
+
+    static boolean show(Context c, String id, String name, boolean quit, boolean sec, int streak) {
         if (notifStatus(c) != 0) return false;
         createChannel(c);
         Intent open = new Intent(c, MainActivity.class);
@@ -349,15 +421,47 @@ public class Reminders {
         PendingIntent pSnooze = PendingIntent.getBroadcast(c, ("s" + id).hashCode(), sn,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
+        String title;
+        String text;
+        String big;
+        if (sec) {
+            title = name;
+            text = "Tap to open";
+            big = "Tap to open";
+        } else if ("test".equals(id)) {
+            title = "Reminders are working";
+            text = name;
+            big = "This is how your habit reminders look and sound. " + name + ".";
+        } else if (quit) {
+            title = "Stay strong: " + name;
+            text = streak >= 2 ? streak + " clean days so far. Keep the rule today." : "Keep the rule today. You can do this.";
+            big = text + "\nTap Followed once today is done, or open the app to ride an urge.";
+        } else {
+            title = "Time for " + name;
+            text = streak >= 2 ? "Keep your " + streak + " day streak going." : "A small step now keeps the habit growing.";
+            big = text + "\nTap Done when you finish, or snooze for 10 minutes.";
+        }
         NotificationCompat.Builder nb = new NotificationCompat.Builder(c, CHANNEL)
                 .setSmallIcon(R.drawable.ic_notif)
-                .setContentTitle(sec ? name : "Habbit Strick")
-                .setContentText(sec ? "Tap to open" : (quit ? "Keep the rule: " : "Time for: ") + name)
+                .setColor(ACCENT)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(new NotificationCompat.BigTextStyle().bigText(big))
+                .setSubText(sec ? null : "Habbit Strick")
                 .setContentIntent(pOpen)
                 .setAutoCancel(true)
+                .setOnlyAlertOnce(false)
+                .setShowWhen(true)
+                .setWhen(System.currentTimeMillis())
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setVibrate(VIBE)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setVisibility(sec ? NotificationCompat.VISIBILITY_PRIVATE : NotificationCompat.VISIBILITY_PUBLIC)
                 .setPriority(NotificationCompat.PRIORITY_HIGH);
+        if (!sec) {
+            android.graphics.Bitmap li = largeIcon(c);
+            if (li != null) nb.setLargeIcon(li);
+        }
         if (sec) {
             nb.setPublicVersion(new NotificationCompat.Builder(c, CHANNEL)
                     .setSmallIcon(R.drawable.ic_notif)
@@ -371,11 +475,12 @@ public class Reminders {
             dn.putExtra("nid", nid);
             PendingIntent pDone = PendingIntent.getBroadcast(c, ("d" + id).hashCode(), dn,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            nb.addAction(0, (quit && !sec) ? "Followed" : "Done", pDone);
+            nb.addAction(R.drawable.ic_notif, (quit && !sec) ? "Followed" : "Mark done", pDone);
         }
-        nb.addAction(0, "Snooze 10 min", pSnooze);
+        nb.addAction(R.drawable.ic_notif, "Snooze 10 min", pSnooze);
         Notification n = nb.build();
         NotificationManagerCompat.from(c).notify(nid, n);
+        fallbackAlert(c);
         prefs(c).edit().putLong("lastShown", System.currentTimeMillis()).apply();
         return true;
     }

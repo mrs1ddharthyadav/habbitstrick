@@ -715,7 +715,7 @@ function syncNative(){
       if(isDone(t,x))done.push(x.id);
       var tms=remTimes(x);
       if(tms.length&&!x.archived&&(x.type==='daily'||x.date>=t)&&!inVac(t)){
-        rem.push({id:x.id,name:shownName(x),sec:!!x.code,times:tms,days:(x.type==='daily'&&sched(x)==='days')?(x.days||[]):null,date:x.type==='once'?x.date:null,from:x.created||x.date,q:isQuit(x),vac:(S.vac&&S.vac.length)?S.vac:null});
+        rem.push({id:x.id,name:shownName(x),sec:!!x.code,times:tms,days:(x.type==='daily'&&sched(x)==='days')?(x.days||[]):null,date:x.type==='once'?x.date:null,from:x.created||x.date,q:isQuit(x),st:(x.type==='daily'&&!isWeekly(x)&&!isWT(x))?(function(){try{return taskWalk(x).cur;}catch(e){return 0;}})():0,vac:(S.vac&&S.vac.length)?S.vac:null});
       }
     });
     var lst=sortPinned(dayList(t)).filter(function(x){return tgt(x)<=1&&!x.timer&&!isWeekly(x)&&!hasSubs(x);});
@@ -1813,6 +1813,9 @@ function toolPanels(){
     h+='<div class="sec" style="margin-top:22px"><h2>Reminder tools</h2></div><div class="panel"><p class="hint" style="margin:0 0 12px">Reminders have a Done button, so you can tick a task straight from the notification.</p><button class="btn sm" data-a="remtest">Send test reminder</button>';
     h+='<div class="fl">Notifications: '+(nf===0?'on':(nf===1?'permission needed':'blocked in settings'))+'</div>';
     if(nf===1||nf===2)h+='<p class="hint" style="margin:0 0 8px">Reminders cannot show until notifications are allowed.</p><button class="btn ghost sm" data-a="qnt">Allow notifications</button>';
+    var al=nat('alertOk');
+    h+='<div class="fl">Sound, vibration and pop-up: '+(al===0?'on':(al===1?'turned off on this phone':'unknown'))+'</div>';
+    h+='<p class="hint" style="margin:0 0 8px">Reminders should pop up at the top of the screen with sound and vibration. '+(al===1?'Your phone has silenced them. ':'')+'If they arrive silently, open the settings and turn on Sound, Vibration and Banners (called Floating notifications or Pop-up on some phones).</p><button class="btn ghost sm" data-a="alertset">Open reminder sound settings</button>';
     var rd={};try{rd=JSON.parse(nat('remDiag')||'{}')||{};}catch(e){}
     h+='<div class="fl">Next reminder: '+esc(rd.next||'none left today')+'</div>';
     h+='<p class="hint" style="margin:0 0 8px">Last reminder shown: <b>'+(rd.last?new Date(rd.last).toLocaleString():'none yet')+'</b></p>';
@@ -2257,6 +2260,7 @@ document.addEventListener('click',function(e){
   else if(a==='remadd'){var rt=document.getElementById('rt');if(rt&&rt.value&&F.rem.indexOf(rt.value)<0){F.rem.push(rt.value);F.rem.sort();}}
   else if(a==='remsoon'){nat('askNotify');nat('remTestSoon');toast('Test reminder in 1 minute. Close the app and lock your phone.');}
   else if(a==='remkeep'){var rd0={};try{rd0=JSON.parse(nat('remDiag')||'{}')||{};}catch(e){}nat('remKeep',[rd0.keep===false]);}
+  else if(a==='alertset'){nat('alertSettings');return;}
   else if(a==='autostart'){nat('autostartSettings');return;}
   else if(a==='codepick'){if(F){F.code=v;F.priv=true;}}
   else if(a==='remrm'){F.rem.splice(+v,1);}
