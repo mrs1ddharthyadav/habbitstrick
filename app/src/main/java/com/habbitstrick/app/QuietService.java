@@ -269,7 +269,7 @@ public class QuietService extends Service {
             if (fgPkg == null) return;
             Set<String> set = new HashSet<>();
             for (int i = 0; i < apps.length(); i++) set.add(apps.optString(i));
-            if (set.contains(fgPkg) && now - lastKick > 2500) {
+            if (set.contains(fgPkg) && !fgPkg.matches("(?i).*(bank|sbi|hdfc|icici|axis|kotak|yono|paytm|phonepe|bhim|upi|walletnfcrel|paisa|pnb|canara|baroda|idfc|indusind|federal|mobikwik|cred|pay).*") && now - lastKick > 2500) {
                 lastKick = now;
                 String name = fgPkg;
                 try {

@@ -712,6 +712,24 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public boolean accessOff() {
+            try {
+                if (LockAccess.inst != null) {
+                    LockAccess.inst.disableSelf();
+                    return true;
+                }
+            } catch (Exception ignored) {
+            }
+            runOnUiThread(() -> {
+                try {
+                    startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                } catch (Exception ignored) {
+                }
+            });
+            return false;
+        }
+
+        @JavascriptInterface
         public void quietAccess() {
             runOnUiThread(() -> {
                 try {

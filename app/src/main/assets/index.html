@@ -1741,6 +1741,7 @@ function extraPanels(){
 }
 var QDEF={on:false,limit:60,gaps:[30,20,5,5],locks:[5,5,10,20,40,60],block:true,apps:[]};
 var QZ={apps:null,show:false,st:null,hist:null,msg:''};
+var PAYSAFE=/(bank|sbi|hdfc|icici|axis|kotak|yono|paytm|phonepe|bhim|upi|gpay|walletnfcrel|paisa|pnb|canara|baroda|idfc|indusind|yesbank|federal|unionbank|mobikwik|cred|amazon\.mshop|wallet|pay)/i;
 var SOCIAL=['com.instagram.android','com.facebook.katana','com.facebook.lite','com.zhiliaoapp.musically','com.ss.android.ugc.trill','com.snapchat.android','com.twitter.android','com.x.android','com.reddit.frontpage','com.whatsapp','com.pinterest','com.linkedin.android','com.google.android.youtube','org.telegram.messenger','com.discord','com.tumblr','com.netflix.mediaclient','in.mohalla.sharechat','com.roposo.android','com.mxtakatak.android','com.instagram.barcelona'];
 function qcfg(){var c=null;try{c=JSON.parse(localStorage.getItem('habbitstrick.quiet')||'null');}catch(e){}if(!c)c={};var o={},k;for(k in QDEF)o[k]=(c[k]!==undefined)?c[k]:QDEF[k];return o;}
 function qsave(c){try{localStorage.setItem('habbitstrick.quiet',JSON.stringify(c));}catch(e){}if(NAT)nat('quietConfig',[JSON.stringify(c)]);}
@@ -1755,7 +1756,8 @@ function quietPanel(){
     var okAll=st.overlayOk&&st.usageOk&&st.notif===0;
     h+='<div class="fl">Permissions</div>';
     h+='<div class="skrow"><span class="nm" style="text-decoration:none">Show over other apps (lock screen)</span>'+(st.overlayOk?'<span class="hint">allowed</span>':'<button class="btn sm" data-a="qov">Allow</button>')+'</div>';
-    h+='<div class="skrow"><span class="nm" style="text-decoration:none">Strong lock (Accessibility: Habbit Strick Phone quiet)</span>'+(st.accOk?'<span class="hint">allowed</span>':'<button class="btn sm" data-a="qacc">Allow</button>')+'</div>';
+    h+='<div class="skrow"><span class="nm" style="text-decoration:none">Strong lock (optional, Accessibility)</span>'+(st.accOk?'<button class="btn ghost sm" data-a="qaccoff">Turn off</button>':'<button class="btn ghost sm" data-a="qacc">Turn on</button>')+'</div>';
+    h+='<p class="hint" style="margin:0 0 10px">'+(st.accOk?'<b>Banking apps:</b> many bank and UPI apps refuse to open while an Accessibility app from outside the Play Store is on. If a bank app complains, tap Turn off. Phone quiet keeps working with the normal lock.':'Phone quiet works without this. The strong lock also covers the status bar and navigation, but bank and UPI apps may refuse to open while it is on, so leave it off if you use banking apps on this phone.')+'</p>';
     h+='<div class="skrow"><span class="nm" style="text-decoration:none">Usage access (block apps)</span>'+(st.usageOk?'<span class="hint">allowed</span>':'<button class="btn sm" data-a="qus">Allow</button>')+'</div>';
     h+='<div class="skrow"><span class="nm" style="text-decoration:none">Notifications</span>'+(st.notif===0?'<span class="hint">allowed</span>':'<button class="btn sm" data-a="qnt">Allow</button>')+'</div>';
     h+='<div class="fl">Today</div><p class="hint" style="margin:0 0 8px">Screen time <b>'+qmin(st.used/60)+'</b> of '+qmin(c.limit)+'. Locks so far: <b>'+st.locks+'</b>.'+(st.lockEnd>Date.now()?' Locked now.':' Next lock at <b>'+qmin(st.next/60)+'</b> for '+st.nextLock+' min.')+'</p>';
@@ -1783,18 +1785,18 @@ function quietAct(a,v){
   var c=qcfg();
   if(a==='qon'){
     qrefresh();var st=QZ.st||{};
-    if(!st.accOk){QZ.msg='For a lock that cannot be escaped, turn on Habbit Strick Phone quiet in Accessibility, then come back and tap Turn on again.';nat('quietAccess');}
-    else if(!st.overlayOk&&!st.accOk){QZ.msg='First allow "Show over other apps", or the lock screen cannot appear.';nat('quietOverlay');}
+    if(!st.overlayOk&&!st.accOk){QZ.msg='First allow "Show over other apps", or the lock screen cannot appear.';nat('quietOverlay');}
     else QZ.msg='';
     c.on=true;qsave(c);if(st.notif!==0)nat('askNotify');if(!st.usageOk&&c.apps.length)QZ.msg+=' Also allow Usage access so apps can be blocked.';toast('Phone quiet is on');
   }
   else if(a==='qoff'){c.on=false;qsave(c);toast('Phone quiet is off');}
   else if(a==='qlim'){c.limit=+v||60;qsave(c);}
   else if(a==='qblk'){c.block=!c.block;qsave(c);}
-  else if(a==='qapps'){QZ.show=!QZ.show;if(QZ.show&&!QZ.apps){try{QZ.apps=JSON.parse(nat('listApps')||'[]').sort(function(x,y){return x.n.toLowerCase()<y.n.toLowerCase()?-1:1;});}catch(e){QZ.apps=[];}}}
+  else if(a==='qapps'){QZ.show=!QZ.show;if(QZ.show&&!QZ.apps){try{QZ.apps=JSON.parse(nat('listApps')||'[]').filter(function(x){return !PAYSAFE.test(x.p)&&!PAYSAFE.test(x.n);}).sort(function(x,y){return x.n.toLowerCase()<y.n.toLowerCase()?-1:1;});}catch(e){QZ.apps=[];}}}
   else if(a==='qapp'){var ix=c.apps.indexOf(v);if(ix>=0)c.apps.splice(ix,1);else c.apps.push(v);qsave(c);}
   else if(a==='qsoc'){(QZ.apps||[]).forEach(function(x){if(SOCIAL.indexOf(x.p)>=0&&c.apps.indexOf(x.p)<0)c.apps.push(x.p);});qsave(c);}
   else if(a==='qacc'){nat('quietAccess');return true;}
+  else if(a==='qaccoff'){if(nat('accessOff')===true){QZ.msg='Strong lock is off. Your banking apps should open normally now. Phone quiet still works with the normal lock.';toast('Strong lock turned off');}else{QZ.msg='Turn off Habbit Strick Phone quiet in the Accessibility settings that just opened.';}}
   else if(a==='qov'){nat('quietOverlay');return true;}
   else if(a==='qus'){nat('quietUsage');return true;}
   else if(a==='qnt'){if(nat('notifOk')===1)nat('askNotify');else nat('notifSettings');return true;}
@@ -2233,7 +2235,7 @@ document.addEventListener('click',function(e){
     backupText=ct;msg='The CSV is in the box below. Copy it into a .csv file or paste it into Google Sheets. Saving a file works in the Android and Windows apps.';
   }
   else if(a==='remtest'){var rr=nat('testReminder');if(rr==='perm'){nat('askNotify');toast('Allow notifications, then test again.');}else if(rr==='off'){nat('notifSettings');toast('Notifications are blocked. Turn them on for Habbit Strick.');}else toast('Test reminder sent. Check your notifications.');return;}
-  else if(['qon','qoff','qlim','qblk','qapps','qapp','qsoc','qacc','qov','qus','qnt','qtest','qref'].indexOf(a)>=0){if(quietAct(a,v))return;}
+  else if(['qon','qoff','qlim','qblk','qapps','qapp','qsoc','qacc','qaccoff','qov','qus','qnt','qtest','qref'].indexOf(a)>=0){if(quietAct(a,v))return;}
   else if(a==='exactset'){nat('exactSettings');return;}
   else if(a==='batset'){nat('batterySettings');return;}
   else if(a==='autopick'){nat('pickBackupFolder');return;}
