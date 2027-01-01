@@ -77,7 +77,7 @@ public class Reminders {
         if (!fired.startsWith(today + "\n")) fired = today + "\n";
         if (fired.contains("\n" + key + "\n")) return;
         p.edit().putString("fired", fired + key + "\n").apply();
-        maybeNotify(c, id, true);
+        maybeNotify(c, id, true, time);
     }
 
     /** "Drink water at 14:30" for the next reminder still to come today, or an empty string. */
@@ -244,6 +244,10 @@ public class Reminders {
 
     /** Decides whether a reminder should show right now, then shows it. */
     static void maybeNotify(Context c, String id, boolean checkSchedule) {
+        maybeNotify(c, id, checkSchedule, null);
+    }
+
+    static void maybeNotify(Context c, String id, boolean checkSchedule, String time) {
         if (id == null) return;
         try {
             SharedPreferences p = prefs(c);
@@ -291,6 +295,15 @@ public class Reminders {
                         if (days.optInt(i, -1) == d) ok = true;
                     }
                     if (!ok) return;
+                }
+            }
+            JSONArray al = t.optJSONArray("al");
+            if (al != null && time != null) {
+                for (int i = 0; i < al.length(); i++) {
+                    if (time.equals(al.optString(i))) {
+                        AlarmActivity.start(c, id, t.optString("name", "Alarm"));
+                        return;
+                    }
                 }
             }
             show(c, id, t.optString("name", "your task"), t.optBoolean("q", false), t.optBoolean("sec", false), t.optInt("st", 0));

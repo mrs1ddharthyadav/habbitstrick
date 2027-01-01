@@ -578,6 +578,42 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
+        public boolean fsiOk() {
+            try {
+                if (Build.VERSION.SDK_INT >= 34) {
+                    android.app.NotificationManager nm = (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                    return nm.canUseFullScreenIntent() || Quiet.overlayOk(getApplicationContext());
+                }
+            } catch (Exception ignored) {
+            }
+            return true;
+        }
+
+        @JavascriptInterface
+        public void fsiSettings() {
+            runOnUiThread(() -> {
+                try {
+                    if (Build.VERSION.SDK_INT >= 34) {
+                        startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                                Uri.parse("package:" + getPackageName())));
+                        return;
+                    }
+                } catch (Exception ignored) {
+                }
+                try {
+                    startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void alarmTest() {
+            AlarmActivity.schedule(getApplicationContext(), "test", "Test alarm", System.currentTimeMillis() + 15000L);
+        }
+
+        @JavascriptInterface
         public int alertOk() {
             return Reminders.alertStatus(getApplicationContext());
         }

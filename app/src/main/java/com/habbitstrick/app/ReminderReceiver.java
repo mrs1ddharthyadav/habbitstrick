@@ -11,6 +11,11 @@ public class ReminderReceiver extends BroadcastReceiver {
         String action = intent.getAction();
         if (action == null) return;
         String id = intent.getStringExtra("id");
+        if (AlarmActivity.ACTION_ALARM.equals(action)) {
+            String nm = intent.getStringExtra("name");
+            AlarmActivity.start(context, id, nm == null ? "Alarm" : nm);
+            return;
+        }
         if (Reminders.ACTION_SNOOZE.equals(action)) {
             Reminders.snooze(context, id, intent.getIntExtra("nid", 0));
         } else if (Reminders.ACTION_ONCE.equals(action)) {
